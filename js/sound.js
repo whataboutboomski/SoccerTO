@@ -1,0 +1,21 @@
+/* UI SOUNDS: generated in the browser, no audio files. */
+(function () {
+  const DP = window.DP; let ac = null, out = null, bed = null; const Snd = DP.Snd = { mute: false };
+  function on() { if (Snd.mute) return null; try { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); out = ac.createGain(); out.gain.value = 0.3; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; } catch (e) { return null; } }
+  function tone(f, d, o = {}) { const c = on(); if (!c) return; const t = c.currentTime + (o.at || 0), s = c.createOscillator(), g = c.createGain(), l = c.createBiquadFilter(); s.type = o.type || 'triangle'; s.frequency.setValueAtTime(f, t); if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + d); l.type = 'lowpass'; l.frequency.value = o.cut || 1900; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.vol || 0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(l); l.connect(g); g.connect(out); s.start(t); s.stop(t + d + 0.03); }
+  let nb = null; const noise = c => { if (nb) return nb; nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = nb.getChannelData(0); let p = 0; for (let i = 0; i < d.length; i++) { p = (p + 0.04 * (Math.random() * 2 - 1)) / 1.04; d[i] = p * 5; } return nb; };
+  function roar(v, d, f) { const c = on(); if (!c) return; const s = c.createBufferSource(), g = c.createGain(), b = c.createBiquadFilter(), t = c.currentTime; s.buffer = noise(c); s.loop = true; b.type = 'bandpass'; b.frequency.value = f || 700; b.Q.value = 0.5; g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t); s.stop(t + d + 0.05); }
+  const chord = (n, d, gap, vol) => n.forEach((f, i) => tone(f, d, { at: i * gap, vol: vol || 0.2 }));
+  Object.assign(Snd, {
+    tick: p => tone(170 + p * 420, 0.06, { type: 'sine', vol: 0.18 }), click: () => tone(380, 0.07, { to: 300, type: 'sine', vol: 0.18 }),
+    reveal: t => ({ bronze: () => chord([196, 247], 0.3, 0.08), silver: () => chord([262, 330, 392], 0.35, 0.07), gold: () => chord([294, 370, 440, 554], 0.45, 0.065), red: () => chord([262, 392, 494, 587, 784], 0.55, 0.07), purple: () => { chord([294, 370, 440, 587, 740, 880], 0.8, 0.09, 0.24); roar(0.5, 1.6, 900); } }[t] || (() => {}))(),
+    place: v => chord(v >= 86 ? [440, 660] : [330, 440], 0.25, 0.06),
+    ev(n, v) {
+      if (n === 'kick') { tone(150 + (v || 0.5) * 60, 0.14, { to: 38, vol: 0.6 }); roar(0.18, 0.7, 900); } else if (n === 'pass') tone(220, 0.09, { to: 80, vol: 0.4 }); else if (n === 'touch') tone(130, 0.05, { to: 70, vol: 0.25 });
+      else if (n === 'skill') tone(320, 0.12, { to: 620, vol: 0.2 }); else if (n === 'warn') chord([620, 620], 0.07, 0.1, 0.16); else if (n === 'tackle') tone(110, 0.16, { to: 40, type: 'sawtooth', cut: 700, vol: 0.4 }); else if (n === 'post') chord([620, 930], 0.35, 0.01, 0.3);
+      else if (n === 'save') { tone(160, 0.12, { to: 60, vol: 0.4 }); roar(0.35, 0.9, 500); } else if (n === 'green') { if (v) chord([523, 659, 784, 1047].slice(0, 1 + v), 0.2, 0.05, 0.24); else tone(240, 0.12, { to: 150, vol: 0.14 }); } else if (n === 'fire') { if (v) { chord([294, 440, 587, 880], 0.5, 0.06, 0.26); roar(0.8, 2, 900); } else tone(300, 0.3, { to: 120, vol: 0.15 }); } else if (n === 'clutch') { if (v) { chord([196, 196, 233], 0.3, 0.16, 0.3); roar(0.7, 2.4, 700); } } else if (n === 'step') chord([523, 659], 0.16, 0.07, 0.18); else if (n === 'win') { roar(1.1, 2.8, 850); chord([392, 523, 659, 784], 0.4, 0.09, 0.22); } else if (n === 'fail') { tone(260, 0.4, { to: 130, vol: 0.2 }); roar(0.3, 1, 350); }
+    },
+    whistle() { const c = on(); if (!c) return; [0, 0.16].forEach(a => tone(2500, 0.13, { at: a, type: 'sine', cut: 5000, vol: 0.14 })); },
+    crowd(v) { const c = v ? on() : ac; if (!c) return; if (!bed) { if (!v) return; const s = c.createBufferSource(), b = c.createBiquadFilter(); bed = c.createGain(); s.buffer = noise(c); s.loop = true; b.type = 'bandpass'; b.frequency.value = 480; b.Q.value = 0.6; bed.gain.value = 0; s.connect(b); b.connect(bed); bed.connect(out); s.start(); } bed.gain.setTargetAtTime(Snd.mute ? 0 : v, c.currentTime, 0.3); }
+  });
+})();
